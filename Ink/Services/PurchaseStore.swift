@@ -73,6 +73,9 @@ final class PurchaseStore {
             return
         }
         #endif
+        // The first download never changes, so an early player is asked about once. Without a receipt on
+        // the device (simulator, some restored phones) this question opens an Apple Account sign-in.
+        if !owned && access == .early { return }
         var firstDownload: Date?
         var isProduction = false
         if !owned, case .verified(let app)? = try? await AppTransaction.shared {
