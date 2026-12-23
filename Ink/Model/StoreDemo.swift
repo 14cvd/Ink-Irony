@@ -19,6 +19,7 @@ enum StoreDemo {
 
     static func seed(_ progress: inout PlayerProgress, language: Language, today: Int) {
         progress.ink = 135
+        progress.openWords = [:]
         progress.wordsSolved = 148
         progress.languages[language.code] = LanguageProgress(
             current: SemesterProgress(semester: 3, grades: [.a, .aMinus, .aPlus]),

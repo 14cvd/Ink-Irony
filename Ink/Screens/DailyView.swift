@@ -11,6 +11,8 @@ import InkEngine
 struct DailyView: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(ReminderService.onKey) private var reminderOn = false
+    @State private var reminderDenied = false
 
     var body: some View {
         ScrollView {
@@ -100,6 +102,19 @@ struct DailyView: View {
                 }
                 .buttonStyle(.inkPrimary)
                 .accessibilityIdentifier("daily.share")
+                if reminderDenied {
+                    Text(L10n.t("remind.denied"))
+                        .font(.inkUI(12, relativeTo: .caption))
+                        .foregroundStyle(InkColor.secondary)
+                } else if !reminderOn {
+                    Button {
+                        Task { reminderDenied = !(await ReminderService.turnOn(app: app)) }
+                    } label: {
+                        Label(handwritten: L10n.t("remind.offer"), systemImage: "bell")
+                    }
+                    .buttonStyle(.inkSecondary)
+                    .accessibilityIdentifier("daily.remind")
+                }
             }
             .padding(14)
             .inkCard(radius: 14)

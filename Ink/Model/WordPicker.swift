@@ -2,16 +2,17 @@
 //  WordPicker.swift
 //  Ink
 //
-//  Deterministic word choice: the same semester attempt always gets the same
-//  ten words, and the same Daily number gets the same word on every device.
-//  Until the graded word bank (E7) lands, a word's level comes from its
-//  length and each semester prefers the topics it is named after.
+//  Which word comes next. The Daily walks one fixed order, the same on every
+//  device; semesters and free play take a word of the right difficulty that
+//  the player has not had yet. A started word is saved at once (OpenWord), so
+//  a random pick cannot be rerolled by leaving.
 //
 
 import Foundation
+import InkEngine
 
 /// Stable across launches and devices (unlike String.hashValue, see B-04).
-struct SeededGenerator: RandomNumberGenerator {
+nonisolated struct SeededGenerator: RandomNumberGenerator {
     private var state: UInt64
 
     init(seed: String) {
@@ -32,61 +33,103 @@ struct SeededGenerator: RandomNumberGenerator {
     }
 }
 
-struct SemesterTheme {
-    let lengths: ClosedRange<Int>
+nonisolated struct SemesterTheme {
+    /// Slice of the word list by WordDifficulty percentile.
+    let difficulty: ClosedRange<Double>
+    let maxLetters: Int
     let categories: [GameCategory]
 
     static func forSemester(_ semester: Int) -> SemesterTheme {
         switch semester {
-        case 1: SemesterTheme(lengths: 3...5, categories: [.food, .sports, .music])
-        case 2: SemesterTheme(lengths: 4...6, categories: [.food, .sports, .music, .geography])
-        case 3: SemesterTheme(lengths: 5...8, categories: [.science, .geography])
-        case 4: SemesterTheme(lengths: 6...9, categories: [.literature, .movies])
-        case 5: SemesterTheme(lengths: 7...10, categories: [])
-        default: SemesterTheme(lengths: 9...30, categories: [])
+        case 1: SemesterTheme(difficulty: 0...0.25, maxLetters: 9, categories: [.food, .sports, .music])
+        case 2: SemesterTheme(difficulty: 0.1...0.4, maxLetters: 10, categories: [.food, .sports, .music, .geography])
+        case 3: SemesterTheme(difficulty: 0.25...0.6, maxLetters: 15, categories: [.science, .geography])
+        case 4: SemesterTheme(difficulty: 0.4...0.75, maxLetters: 15, categories: [.literature, .movies])
+        case 5: SemesterTheme(difficulty: 0.55...0.9, maxLetters: 15, categories: [])
+        default: SemesterTheme(difficulty: 0.7...1, maxLetters: 15, categories: [])
         }
     }
 }
 
-extension WordRepository {
-
-    /// Ten words for a semester attempt, never repeating within it.
-    public func semesterWords(language: Language, semester: Int, attempt: Int) -> [Word] {
-        let entries = allEntries(language)
-        let theme = SemesterTheme.forSemester(semester)
-        let letters: (WordEntry) -> Int = { $0.word.filter(\.isLetter).count }
-        let inTopic: (WordEntry) -> Bool = { theme.categories.isEmpty || theme.categories.map(\.rawValue).contains($0.category.lowercased()) }
-
-        var pool = entries.filter { theme.lengths.contains(letters($0)) && inTopic($0) }
-        if pool.count < 10 { pool = entries.filter { theme.lengths.contains(letters($0)) } }
-        if pool.count < 10 {
-            // Small banks: take the words closest to the semester's lengths.
-            let mid = Double(theme.lengths.lowerBound + theme.lengths.upperBound) / 2
-            pool = entries.sorted { abs(Double(letters($0)) - mid) < abs(Double(letters($1)) - mid) }
+nonisolated extension Difficulty {
+    /// Slice of the word list by WordDifficulty percentile.
+    var percentiles: ClosedRange<Double> {
+        switch self {
+        case .easy: 0...0.25
+        case .medium: 0.25...0.5
+        case .hard: 0.5...0.75
+        case .nightmare: 0.75...1
         }
-        var generator = SeededGenerator(seed: "semester-\(language.code)-\(semester)-\(attempt)")
-        return pool.shuffled(using: &generator).prefix(10).map { word(from: $0, language: language) }
     }
+}
 
-    /// The Daily Exam word for an index from DailySchedule.wordIndex.
-    public func dailyWord(language: Language, index: Int) -> Word {
-        let entries = allEntries(language)
-        var generator = SeededGenerator(seed: "daily-\(language.code)")
-        let order = entries.shuffled(using: &generator)
-        return word(from: order[index % max(order.count, 1)], language: language)
-    }
-
-    public func dailyListCount(language: Language) -> Int {
-        max(allEntries(language).count, 1)
-    }
-
-    private func word(from entry: WordEntry, language: Language) -> Word {
-        Word(
-            text: entry.word.uppercased(with: language.locale),
+nonisolated extension Word {
+    init(_ entry: WordEntry, language: Language) {
+        self.init(
+            text: entry.word,
             language: language,
             category: GameCategory(rawValue: entry.category.lowercased()) ?? .random,
             hint: entry.hint,
             definition: entry.definition
         )
+    }
+
+    init(_ open: OpenWord, language: Language) {
+        self.init(text: open.text, language: language, category: GameCategory(rawValue: open.category) ?? .random, hint: open.hint, definition: open.definition)
+    }
+}
+
+extension WordRepository {
+
+    func semesterWord(language: Language, semester: Int, played: Set<String>, reserved: Set<String>) -> Word {
+        let theme = SemesterTheme.forSemester(semester)
+        let topics = Set(theme.categories.map(\.rawValue))
+        return pick(language: language, difficulty: theme.difficulty, played: played, reserved: reserved) {
+            $0.word.filter(\.isLetter).count <= theme.maxLetters && (topics.isEmpty || topics.contains($0.category.lowercased()))
+        }
+    }
+
+    func freeWord(language: Language, level: Difficulty, category: GameCategory, played: Set<String>, reserved: Set<String>) -> Word {
+        pick(language: language, difficulty: level.percentiles, played: played, reserved: reserved) {
+            category == .random || $0.category.lowercased() == category.rawValue
+        }
+    }
+
+    /// Short clues and no monsters: the clock is the difficulty.
+    func blitzWord(language: Language, played: Set<String>, reserved: Set<String>) -> Word {
+        pick(language: language, difficulty: 0...0.6, played: played, reserved: reserved) { $0.word.filter(\.isLetter).count <= 9 }
+    }
+
+    /// The Daily Exam word for an index from DailySchedule.wordIndex.
+    func dailyWord(language: Language, index: Int) -> Word {
+        let order = dailyOrder(language)
+        return Word(order[index % order.count], language: language)
+    }
+
+    /// Dailies that must not be met early in another mode.
+    func dailyWords(language: Language, indexes: [Int]) -> Set<String> {
+        let order = dailyOrder(language)
+        return Set(indexes.map { order[$0 % order.count].word })
+    }
+
+    func dailyListCount(language: Language) -> Int { allEntries(language).count }
+
+    private func dailyOrder(_ language: Language) -> [WordEntry] {
+        var generator = SeededGenerator(seed: "daily-\(language.code)")
+        return allEntries(language).shuffled(using: &generator)
+    }
+
+    /// A random entry that fits. When everything that fits was played, a played one comes back
+    /// before the difficulty or the topic is bent.
+    private func pick(language: Language, difficulty: ClosedRange<Double>, played: Set<String>, reserved: Set<String>, where fits: (WordEntry) -> Bool) -> Word {
+        let entries = allEntries(language).filter { !reserved.contains($0.word) }
+        let levels = self.difficulty(language)
+        let level = { (entry: WordEntry) in difficulty.contains(levels[entry.word] ?? 0) }
+        let fitting = entries.filter { fits($0) && level($0) }
+        let entry = fitting.filter { !played.contains($0.word) }.randomElement()
+            ?? fitting.randomElement()
+            ?? entries.filter(level).randomElement()
+            ?? allEntries(language)[0]
+        return Word(entry, language: language)
     }
 }

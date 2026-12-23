@@ -7,6 +7,7 @@
 
 import SwiftUI
 import SwiftData
+import StoreKit
 
 @main
 struct InkApp: App {
@@ -32,6 +33,8 @@ struct InkApp: App {
 struct RootView: View {
     @Environment(AppState.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
     // UI tests launch with `-skipSplash YES` so their first tap reaches the app.
     @State private var showSplash = !UserDefaults.standard.bool(forKey: "skipSplash")
 
@@ -56,8 +59,19 @@ struct RootView: View {
                 .zIndex(1)
             }
         }
-        .fullScreenCover(item: $app.playRequest) { request in
+        .fullScreenCover(item: $app.playRequest, onDismiss: app.playEnded) { request in
             PlayFlowView(request: request)
+        }
+        .sheet(isPresented: $app.showNotebookOffer) { NotebookOfferView() }
+        .task { await app.store.start() }
+        .onChange(of: scenePhase, initial: true) {
+            if scenePhase == .active { ReminderService.plan(app: app) }
+        }
+        .onChange(of: app.language) { ReminderService.plan(app: app) }
+        .onChange(of: app.askForRating) {
+            guard app.askForRating else { return }
+            app.askForRating = false
+            requestReview()
         }
     }
 }

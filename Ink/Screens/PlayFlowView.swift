@@ -19,7 +19,6 @@ struct PlayFlowView: View {
     @State private var model: GameModel?
     @State private var summary: ResultSummary?
     @State private var showingResult = false
-    @State private var recentWords: Set<String> = []
 
     init(request: PlayRequest) {
         _request = State(initialValue: request)
@@ -58,10 +57,12 @@ struct PlayFlowView: View {
 
     private func load() async {
         let word = await pickWord(for: request)
-        recentWords.insert(word.text)
         summary = nil
         showingResult = false
-        model = GameModel(request: request, word: word, app: app)
+        let model = GameModel(request: request, word: word, app: app)
+        self.model = model
+        // The app was closed between the last guess and the grade: grade it now.
+        if model.isOver { summary = ResultRecorder.record(model, app: app, context: context) }
     }
 
     private func pickWord(for request: PlayRequest) async -> Word {
@@ -69,17 +70,22 @@ struct PlayFlowView: View {
         if StoreDemo.isOn { return StoreDemo.word(for: request.language) }
         #endif
         let repo = WordRepository.shared
+        if let key = app.openKey(for: request), let open = app.progress.openWords[key] {
+            return Word(open, language: request.language)
+        }
+        // Words already played wait until the rest are used, and the next two weeks of Dailies stay a surprise.
+        let played = app.progress.seen[request.language.code] ?? []
+        let count = await repo.dailyListCount(language: request.language)
+        let upcoming = await repo.dailyWords(language: request.language, indexes: (0..<14).map { app.schedule.wordIndex(forNumber: app.todayNumber + $0, count: count) })
         switch request.mode {
-        case .semester(let number, let word):
-            let attempt = app.progress.language(request.language).attempt
-            let words = await repo.semesterWords(language: request.language, semester: number, attempt: attempt)
-            return words[(word - 1) % max(words.count, 1)]
+        case .semester(let number, _):
+            return await repo.semesterWord(language: request.language, semester: number, played: played, reserved: upcoming)
         case .free(let level, let category):
-            return await repo.fetchRandomWord(language: request.language, difficulty: level, category: category, excluding: recentWords)
+            return await repo.freeWord(language: request.language, level: level, category: category, played: played, reserved: upcoming)
         case .daily(let number):
-            let count = await repo.dailyListCount(language: request.language)
-            let index = ((number - 1) % count + count) % count
-            return await repo.dailyWord(language: request.language, index: index)
+            return await repo.dailyWord(language: request.language, index: app.schedule.wordIndex(forNumber: number, count: count))
+        case .duel:
+            preconditionFailure("DuelView brings its own word")
         }
     }
 
@@ -88,10 +94,17 @@ struct PlayFlowView: View {
         switch request.mode {
         case .semester:
             guard let next = app.nextSemesterWord else { return nil }
-            return { advance(to: .semester(number: next.semester, word: next.word)) }
+            let mode = PlayMode.semester(number: next.semester, word: next.word)
+            guard !mode.needsFullNotebook || app.store.access.isFull else {
+                return {
+                    app.offerAfterPlay = true
+                    close()
+                }
+            }
+            return { advance(to: mode) }
         case .free(let level, let category):
             return { advance(to: .free(level: level, category: category)) }
-        case .daily:
+        case .daily, .duel:
             return nil
         }
     }
@@ -102,7 +115,7 @@ struct PlayFlowView: View {
     }
 
     private func close() {
-        model?.abandon()
+        model?.leave()
         dismiss()
     }
 }

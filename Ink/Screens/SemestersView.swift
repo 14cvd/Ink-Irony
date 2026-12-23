@@ -180,8 +180,11 @@ private struct CurrentSemesterCard: View {
 }
 
 private struct LockedRow: View {
+    @Environment(AppState.self) private var app
     let number: Int
     let previous: Int
+
+    private var inFullNotebook: Bool { number > AccessRule.freeSemesters && !app.store.access.isFull }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -191,7 +194,7 @@ private struct LockedRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(handwritten: "\(number) · \(L10n.semesterName(number))")
                     .font(.inkDisplay(22, relativeTo: .title3))
-                Text(L10n.t("semester.lockedSub", L10n.semesterName(previous)))
+                Text(inFullNotebook ? L10n.t("semester.fullSub") : L10n.t("semester.lockedSub", L10n.semesterName(previous)))
                     .font(.inkUI(11, relativeTo: .caption2))
             }
             Spacer()

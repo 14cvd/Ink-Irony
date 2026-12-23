@@ -39,14 +39,17 @@ enum L10n {
         case .semester(let number, let word): t("mode.sub.semester", number, word, Rules.wordsPerSemester)
         case .free(let level, _): t("mode.sub.free", t("level.\(level.rawValue)"))
         case .daily(let number): dailyTitle(number)
+        case .duel: t("mode.duel")
         }
     }
+
+    static let storeLink = "https://apps.apple.com/app/id6760973464"
 
     /// Spoiler-free share text: status, mistakes and the hit/miss squares, never the word.
     static func dailyShare(number: Int, won: Bool, mistakes: Int, pattern: [Bool]) -> String {
         let squares = pattern.map { $0 ? "🟩" : "🟥" }.joined()
         let status = t(won ? "daily.passed" : "daily.failed")
-        return t("share.daily", dailyTitle(number), status, mistakes) + "\n" + squares + "\nhttps://apps.apple.com/app/id6760973464"
+        return t("share.daily", dailyTitle(number), status, mistakes) + "\n" + squares + "\n" + storeLink
     }
 
     private typealias Row = [Language: String]
@@ -77,7 +80,6 @@ enum L10n {
         "mode.duel": row("Duel", "Düello", "Duel", "Дуэль", "Duelo"),
         "mode.notebook": row("Word notebook", "Kelime defteri", "Söz dəftəri", "Словарик", "Cuaderno"),
         "mode.notebook.sub": row("{0} words solved", "{0} kelime çözüldü", "{0} söz tapılıb", "Отгадано слов: {0}", "{0} palabras resueltas"),
-        "mode.soon": row("Coming soon", "Yakında", "Tezliklə", "Скоро", "Muy pronto"),
         "mode.sub.semester": row("Semester {0} · word {1}/{2}", "Dönem {0} · kelime {1}/{2}", "Semestr {0} · söz {1}/{2}", "Семестр {0} · слово {1}/{2}", "Semestre {0} · palabra {1}/{2}"),
         "mode.sub.free": row("Free play · {0}", "Serbest oyun · {0}", "Sərbəst oyun · {0}", "Свободная игра · {0}", "Juego libre · {0}"),
 
@@ -227,6 +229,70 @@ enum L10n {
         "onboarding.signed.noName": row("Enrolled. Nameless. Bold.", "Kaydın yapıldı. İsimsiz. Cesur.", "Qəbul olundun. Adsız. Cəsarətli.", "Зачислен. Без имени. Смело.", "Matriculado. Sin nombre. Valiente."),
         "onboarding.signed.gentle": row("Lovely handwriting. Off we go!", "Ne güzel el yazısı. Haydi başlayalım!", "Gözəl xətt. Gəl başlayaq!", "Прекрасный почерк. Вперёд!", "Qué letra tan bonita. ¡Vamos allá!"),
         "onboarding.start": row("Start Kindergarten", "Anaokuluna başla", "Uşaq bağçasından başla", "Начать с детского сада", "Empezar en preescolar"),
+
+        // Resume, Blitz, Duel, notebook
+        "game.resumed": row("Back again. The mistakes stayed.", "Geri geldin. Hatalar da burada.", "Qayıtdın. Səhvlər də yerindədir.", "Вернулся. Ошибки тоже на месте.", "Has vuelto. Los errores también siguen aquí."),
+        "mode.blitz.sub": row("90 seconds", "90 saniye", "90 saniyə", "90 секунд", "90 segundos"),
+        "mode.duel.sub": row("Two players, one phone", "İki oyuncu, tek telefon", "İki oyunçu, bir telefon", "Два игрока, один телефон", "Dos jugadores, un móvil"),
+        "blitz.start": row("Ninety seconds. The clue is free.", "Doksan saniye. İpucu bedava.", "Doxsan saniyə. İpucu pulsuzdur.", "Девяносто секунд. Подсказка бесплатно.", "Noventa segundos. La pista es gratis."),
+        "blitz.time": row("{0} seconds left", "{0} saniye kaldı", "{0} saniyə qalıb", "Осталось секунд: {0}", "Quedan {0} segundos"),
+        "blitz.solved": row("Solved: {0}", "Çözülen: {0}", "Tapılıb: {0}", "Отгадано: {0}", "Resueltas: {0}"),
+        "blitz.resultLabel": row("solved in one Blitz", "kelime, tek Blitz'de", "söz, bir Blitsdə", "отгадано за один блиц", "resueltas en un Blitz"),
+        "blitz.newBest": row("New best: {0}", "Yeni rekor: {0}", "Yeni rekord: {0}", "Новый рекорд: {0}", "Nuevo récord: {0}"),
+        "blitz.best": row("Your best: {0}", "Rekorun: {0}", "Rekordun: {0}", "Твой рекорд: {0}", "Tu récord: {0}"),
+        "blitz.again": row("Play again", "Tekrar oyna", "Yenidən oyna", "Ещё раз", "Otra vez"),
+        "blitz.share": row("My Ink & Irony Blitz score: {0}. Your turn.", "Ink & Irony Blitz'de {0} kelime çözdüm. Sıra sende.", "Ink & Irony Blitsdə {0} söz tapdım. Növbə səndədir.", "Мой результат в блице Ink & Irony: {0}. Твоя очередь.", "Mi marca en el Blitz de Ink & Irony: {0}. Te toca."),
+        "duel.player": row("Player {0}", "{0}. oyuncu", "{0}-ci oyunçu", "Игрок {0}", "Jugador {0}"),
+        "duel.write": row("Player {0}, write a word", "{0}. oyuncu, bir kelime yaz", "{0}-ci oyunçu, bir söz yaz", "Игрок {0}, загадай слово", "Jugador {0}, escribe una palabra"),
+        "duel.teacher": row("Player {0}, look away. I will know.", "{0}. oyuncu, bakma. Anlarım.", "{0}-ci oyunçu, baxma. Mən bilərəm.", "Игрок {0}, не подглядывай. Я узнаю.", "Jugador {0}, no mires. Lo sabré."),
+        "duel.placeholder": row("Your word", "Kelimen", "Sözün", "Твоё слово", "Tu palabra"),
+        "duel.rule": row("One word, {0} to {1} letters.", "Tek kelime, {0} ile {1} harf arası.", "Bir söz, {0}-{1} hərf.", "Одно слово, от {0} до {1} букв.", "Una palabra, de {0} a {1} letras."),
+        "duel.ready": row("Hide the word", "Kelimeyi sakla", "Sözü gizlət", "Спрятать слово", "Esconder la palabra"),
+        "duel.pass": row("Hand the phone to player {0}", "Telefonu {0}. oyuncuya ver", "Telefonu {0}-ci oyunçuya ver", "Передай телефон игроку {0}", "Pasa el móvil al jugador {0}"),
+        "duel.guess": row("Start guessing", "Tahmine başla", "Tapmağa başla", "Начать", "Empezar a adivinar"),
+        "duel.swap": row("Swap places", "Yer değiştirin", "Yerinizi dəyişin", "Поменяться местами", "Cambiar de sitio"),
+        "duel.verdict": row("See the verdict", "Sonucu gör", "Nəticəyə bax", "Узнать итог", "Ver el resultado"),
+        "duel.wins": row("Player {0} wins", "{0}. oyuncu kazandı", "{0}-ci oyunçu qalib", "Победа: игрок {0}", "Gana el jugador {0}"),
+        "duel.draw": row("A draw", "Berabere", "Heç-heçə", "Ничья", "Empate"),
+        "duel.solvedLine": row("Solved · Mistakes: {0}", "Çözdü · {0} hata", "Tapdı · {0} səhv", "Отгадано · ошибок: {0}", "Resuelta · Errores: {0}"),
+        "duel.lostLine": row("Not solved", "Çözemedi", "Tapmadı", "Не отгадано", "Sin resolver"),
+        "duel.rematch": row("Rematch", "Rövanş", "Revanş", "Реванш", "Revancha"),
+        "notebook.count": row("{0} of {1} words", "{1} kelimeden {0}", "{1} sözdən {0}", "{0} из {1} слов", "{0} de {1} palabras"),
+        "notebook.empty": row("An empty page. Solve a word and I will write it down.", "Boş bir sayfa. Bir kelime çöz, yazayım.", "Boş səhifə. Bir söz tap, yazım.", "Пустая страница. Отгадай слово, и я его запишу.", "Una página vacía. Resuelve una palabra y la apunto."),
+
+        // The full notebook
+        "offer.title": row("The full notebook", "Tam defter", "Tam dəftər", "Полная тетрадь", "El cuaderno completo"),
+        "offer.teacher": row("The rest of the course. Paid once, graded forever.", "Dersin geri kalanı. Bir kez ödenir, hep notlanır.", "Dərsin qalan hissəsi. Bir dəfə ödənilir, həmişə qiymətləndirilir.", "Остальная часть курса. Платишь раз, оценки навсегда.", "El resto del curso. Se paga una vez, se corrige siempre."),
+        "offer.thanks": row("All of it is yours. I have noted it. In ink.", "Hepsi senin. Not aldım. Mürekkeple.", "Hamısı sənindir. Qeyd etdim. Mürəkkəblə.", "Всё твоё. Я записала. Чернилами.", "Todo es tuyo. Lo he apuntado. Con tinta."),
+        "offer.semesters": row("Semesters 3 to 6, from Science Year to PhD", "3-6. dönemler, Fen Yılı'ndan Doktora'ya", "3-6-cı semestrlər, Elm ilindən doktoranturaya qədər", "Семестры 3-6, от Года науки до аспирантуры", "Semestres 3 a 6, del Año de ciencias al Doctorado"),
+        "offer.blitz": row("Blitz: as many words as fit in 90 seconds", "Blitz: 90 saniyeye sığan kadar kelime", "Blits: 90 saniyəyə nə qədər söz sığsa", "Блиц: сколько слов успеешь за 90 секунд", "Blitz: todas las palabras que quepan en 90 segundos"),
+        "offer.duel": row("Duel: write a word for a friend on the same phone", "Düello: aynı telefonda arkadaşına kelime yaz", "Duel: eyni telefonda dostuna söz yaz", "Дуэль: загадай слово другу на том же телефоне", "Duelo: escribe una palabra para un amigo en el mismo móvil"),
+        "offer.levels": row("Hard and Nightmare in free play", "Serbest oyunda Zor ve Kabus", "Sərbəst oyunda Çətin və Kabus", "Уровни «Сложно» и «Кошмар» в свободной игре", "Difícil y Pesadilla en el juego libre"),
+        "offer.free": row("The Daily Exam, the first two semesters, free play on Easy and Medium and the word notebook stay free.", "Günlük Sınav, ilk iki dönem, Kolay ve Orta serbest oyun ve kelime defteri ücretsiz kalır.", "Gündəlik imtahan, ilk iki semestr, Asan və Orta sərbəst oyun və söz dəftəri pulsuz qalır.", "Экзамен дня, первые два семестра, свободная игра на «Легко» и «Средне» и словарик остаются бесплатными.", "El Examen diario, los dos primeros semestres, el juego libre en Fácil y Medio y el cuaderno siguen siendo gratis."),
+        "offer.buy": row("Buy for {0}", "{0} karşılığında al", "Al: {0}", "Купить за {0}", "Comprar por {0}"),
+        "offer.once": row("One payment. No subscription, no ads.", "Tek ödeme. Abonelik yok, reklam yok.", "Bir ödəniş. Abunə yoxdur, reklam yoxdur.", "Один платёж. Без подписки и рекламы.", "Un solo pago. Sin suscripción ni anuncios."),
+        "offer.restore": row("Restore purchase", "Satın alımı geri yükle", "Alışı bərpa et", "Восстановить покупку", "Restaurar compra"),
+        "offer.done": row("Back to class", "Derse dön", "Dərsə qayıt", "Вернуться в класс", "Volver a clase"),
+        "offer.retry": row("Try again", "Tekrar dene", "Yenidən cəhd et", "Повторить", "Reintentar"),
+        "offer.pending": row("Waiting for approval. The notebook opens when Apple confirms it.", "Onay bekleniyor. Apple onaylayınca defter açılır.", "Təsdiq gözlənilir. Apple təsdiqləyəndə dəftər açılacaq.", "Ждём подтверждения. Тетрадь откроется, когда Apple подтвердит покупку.", "Esperando aprobación. El cuaderno se abrirá cuando Apple lo confirme."),
+        "offer.unavailable": row("The App Store did not answer. Check the connection.", "App Store yanıt vermedi. Bağlantını kontrol et.", "App Store cavab vermədi. Bağlantını yoxla.", "App Store не отвечает. Проверь соединение.", "La App Store no responde. Revisa la conexión."),
+        "offer.failed": row("The purchase did not go through. You were not charged.", "Satın alma tamamlanmadı. Ücret alınmadı.", "Alış baş tutmadı. Pul çıxılmadı.", "Покупка не прошла. Деньги не списаны.", "La compra no se completó. No se te ha cobrado."),
+        "offer.nothing": row("No purchase found on this Apple Account.", "Bu Apple Hesabında satın alma bulunamadı.", "Bu Apple hesabında alış tapılmadı.", "На этом аккаунте Apple покупок нет.", "No hay compras en esta cuenta de Apple."),
+        "semester.fullSub": row("Part of the full notebook", "Tam defterde", "Tam dəftərdə", "В полной тетради", "En el cuaderno completo"),
+        "settings.full": row("Full notebook", "Tam defter", "Tam dəftər", "Полная тетрадь", "Cuaderno completo"),
+        "settings.full.early": row("Everything is open and stays open. You enrolled early.", "Her şey açık ve açık kalacak. Erken kaydoldun.", "Hər şey açıqdır və açıq qalacaq. Erkən qeydiyyatdan keçmisən.", "Всё открыто и останется открытым. Ты записался рано.", "Todo está abierto y seguirá abierto. Te matriculaste pronto."),
+        "settings.full.owned": row("Bought. Everything is open.", "Satın alındı. Her şey açık.", "Alınıb. Hər şey açıqdır.", "Куплено. Всё открыто.", "Comprado. Todo está abierto."),
+        "settings.full.unknown": row("Everything is open.", "Her şey açık.", "Hər şey açıqdır.", "Всё открыто.", "Todo está abierto."),
+        "settings.full.see": row("See what is inside", "İçinde ne var, bak", "İçində nə var, bax", "Посмотреть, что внутри", "Ver qué incluye"),
+
+        // Reminder
+        "remind.title": row("Daily Exam reminder", "Günlük Sınav hatırlatması", "Gündəlik imtahan xatırlatması", "Напоминание об экзамене дня", "Recordatorio del Examen diario"),
+        "remind.time": row("Time", "Saat", "Saat", "Время", "Hora"),
+        "remind.offer": row("Remind me tomorrow", "Yarın hatırlat", "Sabah xatırlat", "Напомнить завтра", "Recuérdamelo mañana"),
+        "remind.denied": row("Notifications are off for Ink & Irony in iOS Settings.", "Ink & Irony bildirimleri iOS Ayarları'nda kapalı.", "Ink & Irony bildirişləri iOS Parametrlərində söndürülüb.", "Уведомления Ink & Irony выключены в Настройках iOS.", "Las notificaciones de Ink & Irony están desactivadas en Ajustes de iOS."),
+        "remind.line.1": row("Today's word is on the desk.", "Bugünün kelimesi masada.", "Bugünkü söz masadadır.", "Слово дня уже на парте.", "La palabra de hoy está en el pupitre."),
+        "remind.line.2": row("One word. Six lives. The red pen is ready.", "Bir kelime. Altı can. Kırmızı kalem hazır.", "Bir söz. Altı can. Qırmızı qələm hazırdır.", "Одно слово. Шесть жизней. Красная ручка готова.", "Una palabra. Seis vidas. El bolígrafo rojo está listo."),
+        "remind.line.3": row("Attendance is being taken.", "Yoklama alınıyor.", "Davamiyyət yoxlanılır.", "Идёт перекличка.", "Estoy pasando lista."),
 
         // Accessibility
         "a11y.blank": row("blank", "boş", "boş", "пусто", "vacío"),

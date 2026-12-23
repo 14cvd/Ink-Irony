@@ -52,10 +52,13 @@ struct GameScreen: View {
             InkIconButton(systemName: "xmark", label: L10n.t("game.leave"), identifier: "game.close", action: close)
             Spacer()
             VStack(spacing: 1) {
-                Text(model.word.category.displayName(for: L10n.language).uppercased(with: L10n.locale))
-                    .font(.inkUI(12, weight: .bold, relativeTo: .caption))
-                    .tracking(1.5)
-                    .foregroundStyle(InkColor.teacher)
+                // A word written by a friend has no topic.
+                if model.request.mode != .duel {
+                    Text(model.word.category.displayName(for: L10n.language).uppercased(with: L10n.locale))
+                        .font(.inkUI(12, weight: .bold, relativeTo: .caption))
+                        .tracking(1.5)
+                        .foregroundStyle(InkColor.teacher)
+                }
                 Text(L10n.modeSubtitle(model.request.mode))
                     .font(.inkUI(12, relativeTo: .caption))
                     .foregroundStyle(InkColor.secondary)

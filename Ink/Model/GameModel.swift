@@ -24,30 +24,51 @@ final class GameModel {
     private(set) var pattern: [Bool] = []
 
     private let startedAt = Date()
+    /// Time spent before the word was left and reopened.
+    private let earlierSeconds: Int
     private(set) var seconds = 0
+    private var moves: [Move] = []
     private unowned let app: AppState
 
     init(request: PlayRequest, word: Word, app: AppState) {
         self.request = request
         self.word = word
         self.app = app
-        engine = GameEngine(
+        let open = app.openKey(for: request).flatMap { app.progress.openWords[$0] }
+        let moves = open?.moves ?? []
+        self.moves = moves
+        earlierSeconds = open?.seconds ?? 0
+        engine = GameEngine.resumed(
             word: word.text,
             lives: Self.lives(for: request.mode),
             ink: app.progress.ink,
             powerUpsAllowed: Self.powerUpsAllowed(for: request.mode),
             locale: request.language.locale,
-            alphabet: request.language.alphabet
+            alphabet: request.language.alphabet,
+            moves: moves
         )
+        pattern = moves.compactMap { [word] move in
+            guard case .guess(let letter) = move else { return nil }
+            return Self.isHit(letter, in: word)
+        }
         let isFinal: Bool = if case .semester(_, let w) = request.mode { SemesterPlan.isFinalExam(word: w) } else { false }
-        line = app.teacherLine(isFinal ? .finalExamStart : .wordStart)
+        line = moves.isEmpty ? app.teacherLine(isFinal ? .finalExamStart : .wordStart) : L10n.t("game.resumed")
+        seconds = earlierSeconds
+        // Saved before the first guess, so leaving at once does not swap the word either.
+        save()
+    }
+
+    private static func isHit(_ letter: String, in word: Word) -> Bool {
+        var probe = GameEngine(word: word.text, lives: 1, ink: 0, locale: word.language.locale, alphabet: word.language.alphabet)
+        guard let first = letter.first, case .hit = probe.guess(first) else { return false }
+        return true
     }
 
     static func lives(for mode: PlayMode) -> Int {
         switch mode {
         case .semester(let number, let word): SemesterPlan.lives(semester: number, word: word)
         case .free(let level, _): level.lives
-        case .daily: 6
+        case .daily, .duel: 6
         }
     }
 
@@ -55,7 +76,7 @@ final class GameModel {
         switch mode {
         case .semester(_, let word): !SemesterPlan.isFinalExam(word: word)
         case .free: true
-        case .daily: false
+        case .daily, .duel: false
         }
     }
 
@@ -92,6 +113,8 @@ final class GameModel {
         case .ignored:
             return
         case .hit:
+            moves.append(Move(letter: letter))
+            save()
             pattern.append(true)
             HapticService.shared.playPenStrike()
             AudioService.shared.play(.sfxCorrect)
@@ -103,6 +126,8 @@ final class GameModel {
                 say(.correct, mood: .calm)
             }
         case .miss:
+            moves.append(Move(letter: letter))
+            save()
             pattern.append(false)
             HapticService.shared.playErrorPulse()
             AudioService.shared.play(.sfxWrong)
@@ -121,6 +146,9 @@ final class GameModel {
     func use(_ powerUp: PowerUp) {
         do {
             try engine.use(powerUp)
+            moves.append(Move(powerUp: powerUp))
+            app.progress.ink = engine.ink
+            save()
             notice = nil
             HapticService.shared.playPenStrike()
             AudioService.shared.play(.penScratch)
@@ -142,16 +170,32 @@ final class GameModel {
         } catch {}
     }
 
-    /// Ink spent on power-ups is kept even if the player leaves mid-word.
-    func abandon() {
-        guard !isOver else { return }
-        app.progress.ink = engine.ink
+    /// Keeps the time spent when the player leaves mid-word. Moves and ink are saved as they happen.
+    func leave() {
+        save()
     }
 
     // MARK: Private
 
+    private var elapsed: Int { earlierSeconds + Int(Date().timeIntervalSince(startedAt)) }
+
+    /// Writes the word as it stands. A finished word is cleared by ResultRecorder, in the same
+    /// write that grades it, so there is no moment to escape a loss.
+    private func save() {
+        guard let key = app.openKey(for: request), engine.status == .playing || app.progress.openWords[key] != nil else { return }
+        guard !recorded else { return }
+        app.progress.openWords[key] = OpenWord(
+            text: word.text, category: word.category.rawValue, hint: word.hint, definition: word.definition,
+            moves: moves, seconds: elapsed
+        )
+    }
+
+    /// Set once the result is written, so a late `leave()` cannot reopen the word.
+    private var recorded = false
+    func markRecorded() { recorded = true }
+
     private func finish() {
-        seconds = Int(Date().timeIntervalSince(startedAt))
+        seconds = elapsed
         if engine.status == .won {
             HapticService.shared.playSuccessPulse()
             AudioService.shared.play(.checkmark)

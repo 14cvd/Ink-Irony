@@ -6,17 +6,18 @@
 //
 
 import Foundation
+import InkEngine
 
 // MARK: - JSON Models (new flat format)
 
-public struct WordEntry: Decodable {
+nonisolated public struct WordEntry: Decodable {
     public let word: String
     public let category: String
     public let hint: String
     public let definition: String
 }
 
-public struct WordBank: Decodable {
+nonisolated public struct WordBank: Decodable {
     public let words: [WordEntry]
 }
 
@@ -25,52 +26,35 @@ public actor WordRepository {
     public static let shared = WordRepository()
     
     private var bankCache: [String: [WordEntry]] = [:]
+    private var difficultyCache: [String: [String: Double]] = [:]
     
     private init() {}
-    
-    // MARK: - Fetch for Regular Game
-    
-    /// Fetch a random word. If category == .random, picks any category.
-    /// Difficulty is derived from word length:
-    ///   ≤5 chars = Easy, 6-7 = Medium, 8-9 = Hard, ≥10 = Nightmare
-    public func fetchRandomWord(language: Language, difficulty: Difficulty, category: GameCategory = .random, excluding: Set<String> = []) -> Word {
-        let entries = loadEntries(for: language)
-        
-        // Filter by category
-        var pool: [WordEntry]
-        if category == .random {
-            pool = entries
-        } else {
-            pool = entries.filter { $0.category.lowercased() == category.rawValue }
-            if pool.isEmpty { pool = entries } // fallback
-        }
-        
-        // Filter by difficulty (word length)
-        let filtered = pool.filter { matchesDifficulty($0.word, difficulty: difficulty) }
-        let finalPool = filtered.isEmpty ? pool : filtered
-        
-        let entry = finalPool.filter { !excluding.contains($0.word.uppercased()) }.randomElement() ?? finalPool.randomElement() ?? WordEntry(word: "HANGMAN", category: "random", hint: "A classic word game.", definition: "A guessing game played with letters.")
-        let resolvedCategory = GameCategory(rawValue: entry.category.lowercased()) ?? .random
-        
-        return Word(text: entry.word, language: language, category: resolvedCategory, hint: entry.hint, definition: entry.definition)
-    }
     
     /// Every entry for a language (cached after the first read).
     func allEntries(_ language: Language) -> [WordEntry] {
         loadEntries(for: language)
     }
 
-    // MARK: - Private Helpers
-    
-    private func matchesDifficulty(_ word: String, difficulty: Difficulty) -> Bool {
-        let len = word.count
-        switch difficulty {
-        case .easy:      return len <= 5
-        case .medium:    return len >= 6 && len <= 7
-        case .hard:      return len >= 8 && len <= 9
-        case .nightmare: return len >= 10
-        }
+    /// Word -> how hard it is within its language, 0 to 1.
+    func difficulty(_ language: Language) -> [String: Double] {
+        if let cached = difficultyCache[language.code] { return cached }
+        let alphabet = Set(language.alphabet)
+        let entries = allEntries(language)
+        let spelled = entries.map { Self.onKeyboard($0.word, alphabet: alphabet) }
+        let model = WordDifficulty(words: spelled)
+        let levels = Dictionary(zip(entries.map(\.word), spelled.map(model.percentile)), uniquingKeysWith: { first, _ in first })
+        difficultyCache[language.code] = levels
+        return levels
     }
+
+    /// Á is guessed with the A key in Spanish, so it counts as an A.
+    private static func onKeyboard(_ word: String, alphabet: Set<Character>) -> String {
+        String(word.map { char in
+            alphabet.contains(char) ? char : String(char).folding(options: .diacriticInsensitive, locale: nil).first ?? char
+        })
+    }
+
+    // MARK: - Private Helpers
     
     private func loadEntries(for language: Language) -> [WordEntry] {
         let key = language.rawValue.lowercased()
