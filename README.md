@@ -30,7 +30,7 @@ The game is fully localized using a custom `LocalizationService`, allowing playe
 - 🇪🇸 Spanish
 
 ### 3. Massive Word Dictionaries
-A robust `WordRepository` manages thousands of localized words split across specific offline JSON dictionaries.
+A robust `WordRepository` holds more than 2,500 words, about 500 per language, in offline JSON dictionaries. `tools/validate_words.py` checks them.
 - **Difficulty Levels:** Easy, Medium, Hard, Nightmare.
 - **Categories:** Animals, Science, History, Technology, Anatomy, Abstract Vocabulary, and more.
 
