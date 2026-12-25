@@ -221,7 +221,7 @@ struct ResultView: View {
         if case .daily(let number) = summary.request.mode {
             return L10n.dailyShare(number: number, won: result.won, mistakes: result.mistakes, pattern: summary.pattern)
         }
-        return L10n.t("result.shareText", result.grade.rawValue, summary.word.text, result.score)
+        return L10n.t("result.shareText", result.grade.rawValue, summary.word.text, result.score) + "\n" + L10n.storeLink
     }
 }
 

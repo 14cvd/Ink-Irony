@@ -12,6 +12,13 @@ struct DeskView: View {
     @Environment(AppState.self) private var app
     @State private var greeting = ""
     @State private var showFreePlay = false
+    @State private var showNotebook = false
+    @State private var gameCover: DeskGame?
+
+    private enum DeskGame: String, Identifiable {
+        case blitz, duel
+        var id: String { rawValue }
+    }
 
     var body: some View {
         NavigationStack {
@@ -37,6 +44,13 @@ struct DeskView: View {
             .notebookPaper()
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showFreePlay) { FreePlaySheet() }
+            .navigationDestination(isPresented: $showNotebook) { WordNotebookView() }
+            .fullScreenCover(item: $gameCover, onDismiss: app.playEnded) { game in
+                switch game {
+                case .blitz: BlitzView()
+                case .duel: DuelView()
+                }
+            }
         }
         .onAppear {
             if greeting.isEmpty {
@@ -69,10 +83,16 @@ struct DeskView: View {
             ModeTile(symbol: "slider.horizontal.3", title: L10n.t("mode.free"), subtitle: L10n.t("mode.free.sub"), identifier: "desk.free") {
                 showFreePlay = true
             }
-            ModeTile(symbol: "timer", title: L10n.t("mode.blitz"), subtitle: nil, identifier: "desk.blitz", locked: true) {}
-            ModeTile(symbol: "person.2", title: L10n.t("mode.duel"), subtitle: nil, identifier: "desk.duel", locked: true) {}
-            ModeTile(symbol: "book.closed", title: L10n.t("mode.notebook"), subtitle: L10n.t("mode.notebook.sub", app.progress.wordsSolved), identifier: "desk.notebook", locked: true) {}
+            ModeTile(symbol: "timer", title: L10n.t("mode.blitz"), subtitle: L10n.t("mode.blitz.sub"), identifier: "desk.blitz", locked: !app.store.access.isFull) { open(.blitz) }
+            ModeTile(symbol: "person.2", title: L10n.t("mode.duel"), subtitle: L10n.t("mode.duel.sub"), identifier: "desk.duel", locked: !app.store.access.isFull) { open(.duel) }
+            ModeTile(symbol: "book.closed", title: L10n.t("mode.notebook"), subtitle: L10n.t("mode.notebook.sub", app.progress.wordsSolved), identifier: "desk.notebook") {
+                showNotebook = true
+            }
         }
+    }
+
+    private func open(_ game: DeskGame) {
+        if app.store.access.isFull { gameCover = game } else { app.showNotebookOffer = true }
     }
 }
 
@@ -111,7 +131,7 @@ private struct ContinueCard: View {
                 } label: {
                     Label(handwritten:
                         SemesterPlan.isFinalExam(word: next.word) ? L10n.t("desk.playFinal") : L10n.t("desk.playWord", next.word),
-                        systemImage: "pencil"
+                        systemImage: PlayMode.semester(number: next.semester, word: next.word).needsFullNotebook && !app.store.access.isFull ? "lock.fill" : "pencil"
                     )
                 }
                 .buttonStyle(.inkPrimary)
@@ -189,8 +209,8 @@ struct DateBlock: View {
     }
 }
 
-/// A mode on the Desk. Open modes are inked cards; the ones still to come are
-/// only sketched in pencil, with the teacher's "coming soon" stamp on them.
+/// A mode on the Desk. Open modes are inked cards; the ones in the full notebook
+/// are sketched in pencil with a lock, and open the offer.
 private struct ModeTile: View {
     let symbol: String
     let title: String
@@ -210,15 +230,10 @@ private struct ModeTile: View {
                         .foregroundStyle(locked ? pencil : InkColor.ink)
                     Spacer(minLength: 4)
                     if locked {
-                        Text(L10n.t("mode.soon").uppercased(with: L10n.locale))
-                            .font(.inkVoice(11, relativeTo: .caption2))
-                            .foregroundStyle(InkColor.teacher)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(InkColor.teacher, lineWidth: 1.5))
-                            .rotationEffect(.degrees(-7))
+                        Image(systemName: "lock")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(pencil)
+                            .accessibilityHidden(true)
                     }
                 }
                 Text(handwritten: title)
@@ -234,7 +249,8 @@ private struct ModeTile: View {
                 }
             }
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity, alignment: .topLeading)
+            .contentShape(Rectangle())
             .background {
                 if locked {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -244,7 +260,7 @@ private struct ModeTile: View {
             .modifier(OpenTile(open: !locked))
         }
         .buttonStyle(.paperPress)
-        .disabled(locked)
+        .accessibilityHint(locked ? L10n.t("semester.fullSub") : "")
         .accessibilityIdentifier(identifier)
     }
 }

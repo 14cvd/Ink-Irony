@@ -16,7 +16,7 @@ public enum GameState: Equatable {
 }
 
 // MARK: - Difficulty
-public enum Difficulty: String, CaseIterable, Identifiable {
+nonisolated public enum Difficulty: String, CaseIterable, Identifiable {
     case easy = "Easy"
     case medium = "Medium"
     case hard = "Hard"
@@ -44,7 +44,7 @@ public enum Difficulty: String, CaseIterable, Identifiable {
 }
 
 // MARK: - Language
-public enum Language: String, CaseIterable, Identifiable {
+nonisolated public enum Language: String, CaseIterable, Identifiable {
     case english = "EN"
     case turkish = "TR"
     case azerbaijani = "AZ"
@@ -93,7 +93,7 @@ public enum Language: String, CaseIterable, Identifiable {
 }
 
 // MARK: - Game Category
-public enum GameCategory: String, CaseIterable, Identifiable {
+nonisolated public enum GameCategory: String, CaseIterable, Identifiable {
     case movies = "movies"
     case science = "science"
     case geography = "geography"
@@ -204,7 +204,7 @@ public enum GameCategory: String, CaseIterable, Identifiable {
 }
 
 // MARK: - Word
-public struct Word: Identifiable, Equatable {
+nonisolated public struct Word: Identifiable, Equatable {
     public let id: UUID
     public let text: String
     public let language: Language

@@ -36,6 +36,16 @@ struct DailyRecord: Codable, Equatable {
     let pattern: [Bool]
 }
 
+/// A word left before its end, so it goes on where it stopped.
+nonisolated struct OpenWord: Codable, Equatable {
+    let text: String
+    let category: String
+    let hint: String
+    let definition: String
+    var moves: [Move] = []
+    var seconds = 0
+}
+
 struct PlayerProgress: Codable, Equatable {
     var ink = Rules.startingInk
     var languages: [String: LanguageProgress] = [:]
@@ -43,6 +53,12 @@ struct PlayerProgress: Codable, Equatable {
     var daily: [String: [Int: DailyRecord]] = [:]
     var wordsSolved = 0
     var lastSeen: Date?
+    /// Semester and Daily words in progress, keyed by `PlayMode.openKey`.
+    var openWords: [String: OpenWord] = [:]
+    /// language code -> words already played, so they come back only when the list runs out.
+    var seen: [String: Set<String>] = [:]
+    /// language code -> most words solved in one Blitz
+    var blitzBest: [String: Int] = [:]
 
     func language(_ language: Language) -> LanguageProgress {
         languages[language.code] ?? LanguageProgress()
@@ -60,6 +76,22 @@ struct PlayerProgress: Codable, Equatable {
 
     func dailyNumbersPlayed(_ language: Language) -> Set<Int> {
         Set(daily[language.code]?.keys.map { $0 } ?? [])
+    }
+}
+
+extension PlayerProgress {
+    /// Every field may be missing: a file written by an older version must load, not be set aside.
+    init(from decoder: any Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        ink = try box.decodeIfPresent(Int.self, forKey: .ink) ?? ink
+        languages = try box.decodeIfPresent([String: LanguageProgress].self, forKey: .languages) ?? [:]
+        daily = try box.decodeIfPresent([String: [Int: DailyRecord]].self, forKey: .daily) ?? [:]
+        wordsSolved = try box.decodeIfPresent(Int.self, forKey: .wordsSolved) ?? 0
+        lastSeen = try box.decodeIfPresent(Date.self, forKey: .lastSeen)
+        openWords = try box.decodeIfPresent([String: OpenWord].self, forKey: .openWords) ?? [:]
+        seen = try box.decodeIfPresent([String: Set<String>].self, forKey: .seen) ?? [:]
+        blitzBest = try box.decodeIfPresent([String: Int].self, forKey: .blitzBest) ?? [:]
     }
 }
 

@@ -6,6 +6,7 @@
 import SwiftUI
 import SwiftData
 import InkData
+import InkEngine
 
 struct SettingsView: View {
     @Environment(AppState.self) private var app
@@ -15,6 +16,10 @@ struct SettingsView: View {
     @AppStorage(HapticService.settingKey) private var hapticEnabled = true
     @AppStorage("username") private var username = ""
     @State private var confirmReset = false
+    @State private var showOffer = false
+    @AppStorage(ReminderService.onKey) private var reminderOn = false
+    @AppStorage(ReminderService.timeKey) private var reminderTime = ReminderService.defaultTime
+    @State private var reminderDenied = false
 
     var body: some View {
         @Bindable var app = app
@@ -68,6 +73,31 @@ struct SettingsView: View {
                 }
                 .tint(InkColor.correct)
 
+                section(L10n.t("remind.title")) {
+                    Toggle(L10n.t("remind.title"), isOn: Binding(get: { reminderOn }, set: setReminder))
+                        .accessibilityIdentifier("settings.reminder")
+                    if reminderOn {
+                        DatePicker(L10n.t("remind.time"), selection: reminderDate, displayedComponents: .hourAndMinute)
+                            .accessibilityIdentifier("settings.reminderTime")
+                    }
+                    if reminderDenied { note(L10n.t("remind.denied")) }
+                }
+                .tint(InkColor.correct)
+
+                section(L10n.t("settings.full")) {
+                    switch app.store.access {
+                    case .early: note(L10n.t("settings.full.early"))
+                    case .owned: note(L10n.t("settings.full.owned"))
+                    case .unknown: note(L10n.t("settings.full.unknown"))
+                    case .free:
+                        Button(L10n.t("settings.full.see")) { showOffer = true }
+                            .foregroundStyle(InkColor.teacher)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .accessibilityIdentifier("settings.offer")
+                    }
+                }
+
                 section(L10n.t("settings.name")) {
                     TextField(L10n.t("result.student"), text: $username)
                         .font(.inkDisplay(22, relativeTo: .body))
@@ -93,6 +123,7 @@ struct SettingsView: View {
         }
         .notebookPaper(ruled: false)
         .preferredColorScheme(app.theme.colorScheme)
+        .sheet(isPresented: $showOffer) { NotebookOfferView() }
         .alert(L10n.t("settings.resetTitle"), isPresented: $confirmReset) {
             Button(L10n.t("settings.resetConfirm"), role: .destructive) {
                 try? context.delete(model: GameSession.self)
@@ -103,6 +134,21 @@ struct SettingsView: View {
             Button(L10n.t("common.cancel"), role: .cancel) {}
         } message: {
             Text(L10n.t("settings.resetMessage"))
+        }
+    }
+
+    private func setReminder(_ on: Bool) {
+        guard on else { return ReminderService.turnOff(app: app) }
+        Task { reminderDenied = !(await ReminderService.turnOn(app: app)) }
+    }
+
+    private var reminderDate: Binding<Date> {
+        Binding {
+            Calendar.current.startOfDay(for: Date()).addingTimeInterval(Double(reminderTime) * 60)
+        } set: { date in
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+            reminderTime = (parts.hour ?? 19) * 60 + (parts.minute ?? 0)
+            ReminderService.plan(app: app)
         }
     }
 

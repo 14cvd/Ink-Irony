@@ -25,6 +25,16 @@ public enum Rules {
     public static let wordsPerSemester = 10
     public static let semesterLives = [8, 7, 6, 5, 4, 3]
     public static let passingGPA = 2.0
+
+    // Blitz
+    public static let blitzSeconds = 90.0
+    public static let blitzLives = 5
+    /// Seconds won by solving a word.
+    public static let blitzBonus = 5.0
+    public static let inkPerBlitzWord = 3
+
+    // Duel
+    public static let duelLetters = 3...12
 }
 
 public enum PowerUp: String, CaseIterable, Sendable {

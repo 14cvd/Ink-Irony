@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import InkEngine
 
 struct FreePlaySheet: View {
     @Environment(AppState.self) private var app
@@ -44,6 +45,11 @@ struct FreePlaySheet: View {
                     } label: {
                         HStack {
                             Text(L10n.t("level.\(item.rawValue)"))
+                            if PlayMode.free(level: item, category: category).needsFullNotebook && !app.store.access.isFull {
+                                Image(systemName: "lock")
+                                    .foregroundStyle(InkColor.secondary)
+                                    .accessibilityLabel(L10n.t("semester.fullSub"))
+                            }
                             Spacer()
                             Text(L10n.t("free.lives", item.lives))
                                 .foregroundStyle(InkColor.secondary)

@@ -30,7 +30,7 @@ Oyun özel bir `LocalizationService` kullanılarak tamamen yerelleştirilmiştir
 - 🇪🇸 İspanyolca
 
 ### 3. Devasa Kelime Sözlükleri
-Sağlam bir `WordRepository`, belirli çevrimdışı JSON sözlüklerine bölünmüş binlerce yerelleştirilmiş kelimeyi yönetir.
+Sağlam bir `WordRepository`, çevrimdışı JSON sözlüklerinde dil başına yaklaşık 500, toplamda 2.500'den fazla kelime tutar.
 - **Zorluk Seviyeleri:** Kolay, Orta, Zor, Kabus.
 - **Kategoriler:** Hayvanlar, Bilim, Tarih, Teknoloji, Anatomi, Soyut Kelime Hazinesi ve daha fazlası.
 

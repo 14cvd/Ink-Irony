@@ -16,6 +16,8 @@ enum SemesterOutcome: Equatable {
     case continuing
     case passed(unlocked: Int?)
     case failed
+
+    var isPass: Bool { if case .passed = self { true } else { false } }
 }
 
 struct ResultSummary {
@@ -39,6 +41,8 @@ enum ResultRecorder {
         guard let result = game.engine.result else { return nil }
         let request = game.request
         let gpaBefore = app.progress.language(request.language).gpa
+        // The key depends on the attempt, which changes below when a semester is failed.
+        let openKey = app.openKey(for: request)
 
         // Session history (unchanged SchemaV1, so v1 history and v2 games sit together).
         context.insert(GameSession(
@@ -72,6 +76,8 @@ enum ResultRecorder {
         var progress = app.progress
         progress.ink = result.inkAfter
         if result.won { progress.wordsSolved += 1 }
+        if let openKey { progress.openWords[openKey] = nil }
+        progress.seen[request.language.code, default: []].insert(game.word.text)
 
         switch request.mode {
         case .semester(let number, _):
@@ -107,10 +113,14 @@ enum ResultRecorder {
                     inkEarned += Rules.inkPerDaily
                 }
             }
-        case .free:
+        case .free, .duel:
             break
         }
+        game.markRecorded()
         app.progress = progress
+        if outcome.isPass || (result.won && result.grade <= .aMinus && progress.wordsSolved >= 5) {
+            app.ratingMoment = true
+        }
 
         let gpaAfter: Double? = if case .semester = request.mode { progress.language(request.language).gpa } else { gpaBefore }
         let stickers = newIDs.compactMap { id in AchievementManager.all.first { $0.id == id } }
@@ -147,6 +157,7 @@ enum ResultRecorder {
         case .semester(let number, let word): "Semester \(number) · \(word)"
         case .free(let level, _): level.rawValue
         case .daily(let number): "Daily #\(number)"
+        case .duel: "Duel"
         }
     }
 

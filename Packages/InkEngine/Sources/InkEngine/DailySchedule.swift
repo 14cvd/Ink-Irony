@@ -33,9 +33,12 @@ public struct DailySchedule: Sendable {
 
     /// Index into a daily word list of `count` words. Cycles when the list runs out.
     public func wordIndex(for date: Date, count: Int) -> Int {
+        wordIndex(forNumber: number(for: date), count: count)
+    }
+
+    public func wordIndex(forNumber number: Int, count: Int) -> Int {
         precondition(count > 0, "The daily list is empty")
-        let zeroBased = number(for: date) - 1
-        return ((zeroBased % count) + count) % count
+        return (((number - 1) % count) + count) % count
     }
 
     /// Identifies the Monday-to-Sunday week that contains exam `number`.

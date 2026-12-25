@@ -1,0 +1,20 @@
+{
+  "identifier" : "1A2B3C4D",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "internalID" : "6760973001",
+      "localizations" : [
+        { "description" : "Semesters 3 to 6, Blitz, Duel, Hard and Nightmare", "displayName" : "The full notebook", "locale" : "en_US" }
+      ],
+      "productID" : "com.id.ink.irony.fullnotebook",
+      "referenceName" : "Full notebook",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : { "_failTransactionsEnabled" : false, "_locale" : "en_US", "_storefront" : "USA", "_storeKitErrors" : [] },
+  "subscriptionGroups" : [],
+  "version" : { "major" : 4, "minor" : 0 }
+}
